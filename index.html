@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>PRINCE: DARK SANTA</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#070b10;color:#fff;font-family:system-ui,Arial;touch-action:none}
+canvas{display:block;width:100%;height:100%;background:#101b20}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{display:flex;justify-content:space-between;padding:12px;font-weight:800;text-shadow:0 2px 5px #000}
+.pill{background:#071018bb;border:1px solid #ffffff33;border-radius:12px;padding:8px 11px}
+#msg{position:absolute;top:16%;width:100%;text-align:center;font-weight:800;text-shadow:0 2px 6px #000}
+#start{position:fixed;inset:0;background:linear-gradient(#071018bb,#071018ee),radial-gradient(#344b50,#05080d);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+.panel{max-width:440px;background:#08121de8;border:1px solid #b5d9df55;border-radius:22px;padding:25px;box-shadow:0 15px 60px #000}
+h1{font-size:clamp(30px,8vw,48px);line-height:1;margin:5px 0 12px;color:#f2f5f4}
+button{border:0;border-radius:14px;padding:14px 18px;background:#b51f2b;color:white;font-size:17px;font-weight:900;box-shadow:0 5px 0 #65101a}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #65101a}
+#controls{position:fixed;inset:auto 0 16px;display:flex;justify-content:space-between;align-items:end;padding:0 16px;pointer-events:none}
+.pad{display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px;gap:5px;pointer-events:auto}
+.pad button,.actions button{background:#142431cc;border:1px solid #ffffff55;box-shadow:none;padding:8px;font-size:19px}
+.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+.actions{display:flex;flex-direction:column;gap:9px;pointer-events:auto}.actions button{font-size:13px;min-width:88px}
+#hint{position:fixed;bottom:4px;width:100%;text-align:center;font-size:11px;color:#b8c8ca;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="top"><div class="pill">PRINCE: DARK SANTA</div><div class="pill" id="stats">❤ 100 &nbsp; AMMO ∞</div></div><div id="msg"></div></div>
+<div id="start"><div class="panel"><div style="font-size:46px">🎅🏻❄️</div><h1>PRINCE:<br>DARK SANTA</h1><p>Survive the frozen village. Find Dark Santa. Don't let the monsters reach you.</p><p style="color:#9eb4bc;font-size:13px">Mobile horror-survival prototype • Works in Safari</p><button id="play">▶ PLAY GAME</button></div></div>
+<div id="controls" style="display:none"><div class="pad"><button class="up" data-key="up">▲</button><button class="left" data-key="left">◀</button><button class="down" data-key="down">▼</button><button class="right" data-key="right">▶</button></div><div class="actions"><button id="shoot">🔫 SHOOT</button><button id="camera">📷 3RD PERSON</button><button id="reload">↻ RESTART</button></div></div>
+<div id="hint" style="display:none">Move with arrows • SHOOT to fire • Camera button switches view</div>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+let running=false,health=100,score=0,mode=3,player={x:0,y:0},enemies=[],shots=[],keys={},last=0,spawn=0;
+function reset(){health=100;score=0;player={x:0,y:0};enemies=[];shots=[];for(let i=0;i<5;i++)spawnEnemy();updateStats()}
+function spawnEnemy(){let a=Math.random()*Math.PI*2,r=260+Math.random()*220;enemies.push({x:player.x+Math.cos(a)*r,y:player.y+Math.sin(a)*r,hp:2,speed:22+Math.random()*13,boss:false})}
+function updateStats(){document.getElementById('stats').innerHTML=`❤ ${health} &nbsp; KILLS ${score} &nbsp; AMMO ∞`}
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';document.getElementById('controls').style.display='flex';document.getElementById('hint').style.display='block';running=true;reset();last=performance.now();requestAnimationFrame(loop)};
+document.querySelectorAll('[data-key]').forEach(b=>{let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+document.getElementById('shoot').onclick=shoot;
+document.getElementById('camera').onclick=()=>{mode=mode===3?1:3;document.getElementById('camera').textContent=mode===3?'📷 3RD PERSON':'📷 1ST PERSON'};
+document.getElementById('reload').onclick=()=>reset();
+function shoot(){if(!running)return;let target=null,dist=1e9;for(const e of enemies){let d=Math.hypot(e.x-player.x,e.y-player.y);if(d<dist){dist=d;target=e}}if(target&&dist<520){target.hp--;if(target.hp<=0){enemies.splice(enemies.indexOf(target),1);score++;updateStats()}}shots.push({life:0.12})}
+function drawWorld(){let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#101e29');sky.addColorStop(.55,'#26383a');sky.addColorStop(1,'#101719');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+let horizon=H*.43;ctx.fillStyle='#172522';ctx.fillRect(0,horizon,W,H-horizon);
+ctx.fillStyle='#c5d5d0';for(let i=0;i<100;i++){let x=(i*97+player.x*.12)%W,y=(i*53+player.y*.08)%horizon;ctx.globalAlpha=.25;ctx.fillRect(x,y,2,2)}ctx.globalAlpha=1;
+for(let i=0;i<14;i++){let x=((i*173-player.x*.28)% (W+100)+W+100)%(W+100)-50;let y=horizon-10+(i%3)*7;ctx.fillStyle='#0b1718';ctx.beginPath();ctx.moveTo(x,y-100);ctx.lineTo(x-35,y+25);ctx.lineTo(x+35,y+25);ctx.fill()}
+}
+function loop(t){if(!running)return;let dt=Math.min((t-last)/1000,.04);last=t;
+let dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0);let n=Math.hypot(dx,dy)||1;player.x+=dx/n*145*dt;player.y+=dy/n*145*dt;
+spawn+=dt;if(spawn>5&&enemies.length<9){spawn=0;spawnEnemy()}
+for(const e of enemies){let x=player.x-e.x,y=player.y-e.y,d=Math.hypot(x,y)||1;e.x+=x/d*e.speed*dt;e.y+=y/d*e.speed*dt;if(d<25){health=Math.max(0,health-18*dt);updateStats()}}
+shots=shots.filter(s=>(s.life-=dt)>0);
+drawWorld();
+let cx=W/2,cy=H*.58;
+if(mode===3){
+ // shoulder-view avatar
+ ctx.fillStyle='#111820';ctx.beginPath();ctx.ellipse(cx,cy+22,24,10,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#263e4a';ctx.fillRect(cx-13,cy-30,26,48);ctx.fillStyle='#d5b69a';ctx.beginPath();ctx.arc(cx,cy-43,13,0,Math.PI*2);ctx.fill();ctx.fillStyle='#18242c';ctx.fillRect(cx+8,cy-22,30,8);
+}else{
+ ctx.fillStyle='#182b32';ctx.fillRect(W*.42,H*.76,W*.16,H*.24);ctx.fillStyle='#b5c5c3';ctx.fillRect(W*.475,H*.7,W*.05,H*.1);ctx.fillStyle='#202a2b';ctx.fillRect(W*.49,H*.67,W*.02,H*.05);
+}
+for(const e of enemies){let sx=cx+(e.x-player.x)*.72,sy=cy+(e.y-player.y)*.48;let d=Math.hypot(e.x-player.x,e.y-player.y);let sc=Math.max(.35,Math.min(1.5,220/(d+80)));ctx.save();ctx.translate(sx,sy);ctx.scale(sc,sc);ctx.fillStyle='#17201e';ctx.beginPath();ctx.ellipse(0,0,19,27,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#b51e26';ctx.fillRect(-10,-17,6,4);ctx.fillRect(5,-17,6,4);ctx.fillStyle='#687c70';ctx.fillRect(-15,20,9,17);ctx.fillRect(6,20,9,17);ctx.restore()}
+ // dark santa boss arrives after 12 kills or time
+ if(score>=4){ctx.fillStyle='#090b10';ctx.beginPath();ctx.arc(W*.82,H*.27,30,0,Math.PI*2);ctx.fill();ctx.fillStyle='#9f1724';ctx.fillRect(W*.82-25,H*.27-2,50,40);ctx.fillStyle='#ff3030';ctx.fillRect(W*.82-12,H*.27-7,7,4);ctx.fillRect(W*.82+6,H*.27-7,7,4);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.fillText('DARK SANTA',W*.82-40,H*.27+55)}
+ // vignette and crosshair
+ let g=ctx.createRadialGradient(cx,cy,40,cx,cy,Math.max(W,H)*.7);g.addColorStop(.4,'transparent');g.addColorStop(1,'#000b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='#e8f3ed';ctx.globalAlpha=.75;ctx.beginPath();ctx.moveTo(cx-9,cy);ctx.lineTo(cx+9,cy);ctx.moveTo(cx,cy-9);ctx.lineTo(cx,cy+9);ctx.stroke();ctx.globalAlpha=1;
+ if(health<=0){running=false;document.getElementById('msg').innerHTML='YOU WERE CAUGHT<br><button onclick="location.reload()">TRY AGAIN</button>'}
+ else document.getElementById('msg').textContent=score>=4?'DARK SANTA HAS FOUND YOU…':'SURVIVE THE FROZEN VILLAGE';
+ requestAnimationFrame(loop)}
+</script>
+</body></html>
